@@ -1,0 +1,330 @@
+name: Build Oryon Ultra WCP Suite
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-dxvk:
+    name: DXVK Oryon ARM64EC
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates curl xz-utils jq git build-essential python3 pkg-config zstd meson ninja-build wget unzip
+
+      - name: Setup glslang and llvm-mingw
+        run: |
+          wget -q https://github.com/KhronosGroup/glslang/releases/download/master-tot/glslang-master-linux-Release.zip
+          unzip -q glslang-master-linux-Release.zip -d glslang
+          echo "$PWD/glslang/bin" >> $GITHUB_PATH
+
+          LLVM_TAG="20251104"
+          wget -q "https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_TAG}/llvm-mingw-${LLVM_TAG}-ucrt-ubuntu-22.04-x86_64.tar.xz" -O llvm.tar.xz
+          tar -xf llvm.tar.xz
+          echo "$PWD/llvm-mingw-${LLVM_TAG}-ucrt-ubuntu-22.04-x86_64/bin" >> $GITHUB_PATH
+
+      - name: Clone and build DXVK (ARM64EC + x86)
+        run: |
+          git clone --recursive --depth 1 https://github.com/doitsujin/dxvk.git
+          cd dxvk
+
+          cat > cross-arm64ec.txt << 'EOF'
+          [binaries]
+          c = 'arm64ec-w64-mingw32-gcc'
+          cpp = 'arm64ec-w64-mingw32-g++'
+          ar = 'arm64ec-w64-mingw32-ar'
+          strip = 'arm64ec-w64-mingw32-strip'
+          windres = 'arm64ec-w64-mingw32-windres'
+          widl = 'arm64ec-w64-mingw32-widl'
+
+          [built-in options]
+          c_args = ['-O3', '-march=armv8.4-a+dotprod+fp16+rcpc+crypto']
+          cpp_args = ['-O3', '-march=armv8.4-a+dotprod+fp16+rcpc+crypto']
+          c_link_args = ['-static', '-static-libgcc']
+          cpp_link_args = ['-static', '-static-libgcc', '-static-libstdc++']
+
+          [host_machine]
+          system = 'windows'
+          cpu_family = 'aarch64'
+          cpu = 'aarch64'
+          endian = 'little'
+          EOF
+
+          cat > cross-x86.txt << 'EOF'
+          [binaries]
+          c = 'i686-w64-mingw32-gcc'
+          cpp = 'i686-w64-mingw32-g++'
+          ar = 'i686-w64-mingw32-ar'
+          strip = 'i686-w64-mingw32-strip'
+          windres = 'i686-w64-mingw32-windres'
+          widl = 'i686-w64-mingw32-widl'
+
+          [built-in options]
+          c_args = ['-O3']
+          cpp_args = ['-O3']
+          c_link_args = ['-static', '-static-libgcc']
+          cpp_link_args = ['-static', '-static-libgcc', '-static-libstdc++']
+
+          [host_machine]
+          system = 'windows'
+          cpu_family = 'x86'
+          cpu = 'i686'
+          endian = 'little'
+          EOF
+
+          meson setup build-ec --cross-file cross-arm64ec.txt --buildtype release --prefix "$PWD/install-ec" --bindir "" --libdir ""
+          ninja -C build-ec install
+
+          meson setup build-x86 --cross-file cross-x86.txt --buildtype release --prefix "$PWD/install-x86" --bindir "" --libdir ""
+          ninja -C build-x86 install
+
+      - name: Package DXVK WCP
+        run: |
+          mkdir -p pkg/system32 pkg/syswow64
+          cp dxvk/install-ec/*.dll pkg/system32/
+          cp dxvk/install-x86/*.dll pkg/syswow64/
+          llvm-strip --strip-all pkg/system32/*.dll pkg/syswow64/*.dll
+
+          cat > pkg/profile.json << 'EOF'
+          {
+            "type": "DXVK",
+            "versionName": "dxvk-oryon-arm64ec",
+            "versionCode": 1,
+            "description": "DXVK ARM64EC tuned for Oryon",
+            "files": []
+          }
+          EOF
+
+          tar -C pkg -I "zstd -19" -cf dxvk-oryon-arm64ec.wcp profile.json system32 syswow64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wcp-dxvk
+          path: dxvk-oryon-arm64ec.wcp
+
+  build-vkd3d:
+    name: VKD3D-Proton Oryon ARM64EC
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates curl xz-utils jq git build-essential python3 pkg-config zstd meson ninja-build wget unzip
+
+      - name: Setup glslang and llvm-mingw
+        run: |
+          wget -q https://github.com/KhronosGroup/glslang/releases/download/master-tot/glslang-master-linux-Release.zip
+          unzip -q glslang-master-linux-Release.zip -d glslang
+          echo "$PWD/glslang/bin" >> $GITHUB_PATH
+
+          LLVM_TAG="20251104"
+          wget -q "https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_TAG}/llvm-mingw-${LLVM_TAG}-ucrt-ubuntu-22.04-x86_64.tar.xz" -O llvm.tar.xz
+          tar -xf llvm.tar.xz
+          echo "$PWD/llvm-mingw-${LLVM_TAG}-ucrt-ubuntu-22.04-x86_64/bin" >> $GITHUB_PATH
+
+      - name: Clone and build VKD3D-Proton (ARM64EC + x86)
+        run: |
+          git clone --recursive --depth 1 https://github.com/HansKristian-Work/vkd3d-proton.git
+          cd vkd3d-proton
+
+          cat > cross-arm64ec.txt << 'EOF'
+          [binaries]
+          c = 'arm64ec-w64-mingw32-gcc'
+          cpp = 'arm64ec-w64-mingw32-g++'
+          ar = 'arm64ec-w64-mingw32-ar'
+          strip = 'arm64ec-w64-mingw32-strip'
+          windres = 'arm64ec-w64-mingw32-windres'
+          widl = 'arm64ec-w64-mingw32-widl'
+
+          [built-in options]
+          c_args = ['-O3', '-march=armv8.4-a+dotprod+fp16+rcpc+crypto']
+          cpp_args = ['-O3', '-march=armv8.4-a+dotprod+fp16+rcpc+crypto']
+          c_link_args = ['-static', '-static-libgcc']
+          cpp_link_args = ['-static', '-static-libgcc', '-static-libstdc++']
+
+          [host_machine]
+          system = 'windows'
+          cpu_family = 'aarch64'
+          cpu = 'aarch64'
+          endian = 'little'
+          EOF
+
+          cat > cross-x86.txt << 'EOF'
+          [binaries]
+          c = 'i686-w64-mingw32-gcc'
+          cpp = 'i686-w64-mingw32-g++'
+          ar = 'i686-w64-mingw32-ar'
+          strip = 'i686-w64-mingw32-strip'
+          windres = 'i686-w64-mingw32-windres'
+          widl = 'i686-w64-mingw32-widl'
+
+          [built-in options]
+          c_args = ['-O3']
+          cpp_args = ['-O3']
+          c_link_args = ['-static', '-static-libgcc']
+          cpp_link_args = ['-static', '-static-libgcc', '-static-libstdc++']
+
+          [host_machine]
+          system = 'windows'
+          cpu_family = 'x86'
+          cpu = 'i686'
+          endian = 'little'
+          EOF
+
+          meson setup build-ec --cross-file cross-arm64ec.txt --buildtype release --prefix "$PWD/install-ec" --bindir "" --libdir ""
+          ninja -C build-ec install
+
+          meson setup build-x86 --cross-file cross-x86.txt --buildtype release --prefix "$PWD/install-x86" --bindir "" --libdir ""
+          ninja -C build-x86 install
+
+      - name: Package VKD3D WCP
+        run: |
+          mkdir -p pkg/system32 pkg/syswow64
+          cp vkd3d-proton/install-ec/*.dll pkg/system32/
+          cp vkd3d-proton/install-x86/*.dll pkg/syswow64/
+          llvm-strip --strip-all pkg/system32/*.dll pkg/syswow64/*.dll
+
+          cat > pkg/profile.json << 'EOF'
+          {
+            "type": "VKD3D",
+            "versionName": "vkd3d-oryon-arm64ec",
+            "versionCode": 1,
+            "description": "VKD3D-Proton ARM64EC tuned for Oryon",
+            "files": []
+          }
+          EOF
+
+          tar -C pkg -I "zstd -19" -cf vkd3d-oryon-arm64ec.wcp profile.json system32 syswow64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wcp-vkd3d
+          path: vkd3d-oryon-arm64ec.wcp
+
+  build-fexcore:
+    name: FEXCore Oryon ARM64EC
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates curl xz-utils jq git build-essential cmake ninja-build python3 zstd wget
+
+      - name: Setup llvm-mingw
+        run: |
+          LLVM_TAG="20251104"
+          wget -q "https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_TAG}/llvm-mingw-${LLVM_TAG}-ucrt-ubuntu-22.04-x86_64.tar.xz" -O llvm.tar.xz
+          tar -xf llvm.tar.xz
+          echo "$PWD/llvm-mingw-${LLVM_TAG}-ucrt-ubuntu-22.04-x86_64/bin" >> $GITHUB_PATH
+
+      - name: Clone and build FEXCore (ARM64EC + WOW64)
+        run: |
+          git clone --recursive --depth 1 https://github.com/FEX-Emu/FEX.git
+          cd FEX
+
+          for TRIPLE in arm64ec aarch64; do
+            mkdir -p "build-${TRIPLE}"
+            cmake -S . -B "build-${TRIPLE}" -G Ninja -Wno-dev \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_TOOLCHAIN_FILE=Data/CMake/toolchain_mingw.cmake \
+              -DMINGW_TRIPLE="${TRIPLE}-w64-mingw32" \
+              -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG -march=armv8.4-a+dotprod+fp16+rcpc+crypto" \
+              -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -march=armv8.4-a+dotprod+fp16+rcpc+crypto" \
+              -DENABLE_JEMALLOC_GLIBC_ALLOC=False \
+              -DENABLE_LTO=False \
+              -DENABLE_ASSERTIONS=False \
+              -DBUILD_TESTING=False \
+              -DBUILD_THUNKS=False
+            ninja -C "build-${TRIPLE}" -j 2
+          done
+
+      - name: Package FEXCore WCP
+        run: |
+          mkdir -p pkg/system32
+          DLL_EC=$(find FEX/build-arm64ec -type f -name 'libarm64ecfex.dll' | head -n 1)
+          DLL_WOW=$(find FEX/build-aarch64 -type f -name 'libwow64fex.dll' | head -n 1)
+          cp "$DLL_EC" pkg/system32/libarm64ecfex.dll
+          cp "$DLL_WOW" pkg/system32/libwow64fex.dll
+          llvm-strip --strip-all pkg/system32/*.dll
+
+          cat > pkg/profile.json << 'EOF'
+          {
+            "type": "FEXCore",
+            "versionName": "fexcore-oryon-arm64ec",
+            "versionCode": 1,
+            "description": "FEXCore ARM64EC tuned for Oryon",
+            "files": [
+              {
+                "source": "system32/libarm64ecfex.dll",
+                "target": "${system32}/libarm64ecfex.dll"
+              },
+              {
+                "source": "system32/libwow64fex.dll",
+                "target": "${system32}/libwow64fex.dll"
+              }
+            ]
+          }
+          EOF
+
+          tar -C pkg -I "zstd -19" -cf fexcore-oryon-arm64ec.wcp profile.json system32
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wcp-fexcore
+          path: fexcore-oryon-arm64ec.wcp
+
+  publish-release:
+    name: Publish Release and contents.json
+    needs: [build-dxvk, build-vkd3d, build-fexcore]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Upload WCP assets to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: oryon-v1
+          name: Oryon Ultra WCP v1
+          files: artifacts/*.wcp
+
+      - name: Generate and commit contents.json
+        run: |
+          BASE_URL="https://github.com/${{ github.repository }}/releases/download/oryon-v1"
+          cat > contents.json << EOF
+          [
+            {
+              "type": "DXVK",
+              "verName": "dxvk-oryon-arm64ec",
+              "verCode": "1",
+              "remoteUrl": "${BASE_URL}/dxvk-oryon-arm64ec.wcp"
+            },
+            {
+              "type": "VKD3D",
+              "verName": "vkd3d-oryon-arm64ec",
+              "verCode": "1",
+              "remoteUrl": "${BASE_URL}/vkd3d-oryon-arm64ec.wcp"
+            },
+            {
+              "type": "FEXCore",
+              "verName": "fexcore-oryon-arm64ec",
+              "verCode": "1",
+              "remoteUrl": "${BASE_URL}/fexcore-oryon-arm64ec.wcp"
+            }
+          ]
+          EOF
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add contents.json
+          git commit -m "Update contents.json for Oryon Ultra WCP" || exit 0
+          git push
+          
