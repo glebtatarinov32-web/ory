@@ -100,17 +100,17 @@ jobs:
 
           jq -n \
             --arg type "DXVK" \
-            --arg ver "dxvk-oryon-arm64ec" \
+            --arg ver "3.2-oryon-arm64ec" \
             --arg desc "DXVK ARM64EC tuned for Oryon" \
             --argjson files "$FILES_JSON" \
-            '{type: $type, versionName: $ver, versionCode: 2, description: $desc, files: $files}' > pkg/profile.json
+            '{type: $type, versionName: $ver, versionCode: 3, description: $desc, files: $files}' > pkg/profile.json
 
-          tar -C pkg -I "zstd -19" -cf dxvk-oryon-arm64ec.wcp profile.json system32 syswow64
+          tar -C pkg -I "zstd -19" -cf 3.2-oryon-arm64ec.wcp profile.json system32 syswow64
 
       - uses: actions/upload-artifact@v4
         with:
           name: wcp-dxvk
-          path: dxvk-oryon-arm64ec.wcp
+          path: 3.2-oryon-arm64ec.wcp
 
   build-vkd3d:
     name: VKD3D-Proton Oryon ARM64EC
@@ -315,9 +315,9 @@ jobs:
           [
             {
               "type": "DXVK",
-              "verName": "dxvk-oryon-arm64ec",
-              "verCode": "2",
-              "remoteUrl": "${BASE_URL}/dxvk-oryon-arm64ec.wcp"
+              "verName": "3.2-oryon-arm64ec",
+              "verCode": "3",
+              "remoteUrl": "${BASE_URL}/3.2-oryon-arm64ec.wcp"
             },
             {
               "type": "VKD3D",
