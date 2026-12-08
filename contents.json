@@ -1,9 +1,9 @@
 [
   {
     "type": "DXVK",
-    "verName": "dxvk-oryon-arm64ec",
-    "verCode": "2",
-    "remoteUrl": "https://github.com/glebtatarinov32-web/ory/releases/download/oryon-v1/dxvk-oryon-arm64ec.wcp"
+    "verName": "3.2-oryon-arm64ec",
+    "verCode": "3",
+    "remoteUrl": "https://github.com/glebtatarinov32-web/ory/releases/download/oryon-v1/3.2-oryon-arm64ec.wcp"
   },
   {
     "type": "VKD3D",
