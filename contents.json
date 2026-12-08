@@ -1,8 +1,20 @@
 [
   {
+    "type": "DXVK",
+    "verName": "dxvk-oryon-arm64ec",
+    "verCode": "1",
+    "remoteUrl": "https://github.com/glebtatarinov32-web/ory/releases/download/oryon-v1/dxvk-oryon-arm64ec.wcp"
+  },
+  {
+    "type": "VKD3D",
+    "verName": "vkd3d-oryon-arm64ec",
+    "verCode": "1",
+    "remoteUrl": "https://github.com/glebtatarinov32-web/ory/releases/download/oryon-v1/vkd3d-oryon-arm64ec.wcp"
+  },
+  {
     "type": "FEXCore",
-    "verName": "oryon-d517532",
-    "verCode": "0",
-    "remoteUrl": "https://github.com/glebtatarinov32-web/ory/releases/download/oryon-latest/FEXCore-oryon-d517532.wcp"
+    "verName": "fexcore-oryon-arm64ec",
+    "verCode": "1",
+    "remoteUrl": "https://github.com/glebtatarinov32-web/ory/releases/download/oryon-v1/fexcore-oryon-arm64ec.wcp"
   }
 ]
